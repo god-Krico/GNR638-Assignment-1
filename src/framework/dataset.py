@@ -32,18 +32,27 @@ def load_image_as_tensor_32x32(path: str, grayscale: bool) -> Tensor:
         if img is None:
             raise ValueError(f"Failed to read image: {path}")
         img = cv2.resize(img, (32, 32), interpolation=cv2.INTER_AREA)
-        data = [float(v) / 255.0 for v in img.flatten().tolist()]
+        data = img.flatten().tolist()
         return Tensor(data, [1, 32, 32], requires_grad=False)
     else:
-        img = cv2.imread(path, cv2.IMREAD_COLOR)  # BGR
+        img = cv2.imread(path, cv2.IMREAD_COLOR)
         if img is None:
             raise ValueError(f"Failed to read image: {path}")
+
         img = cv2.resize(img, (32, 32), interpolation=cv2.INTER_AREA)
-        # shape is [H,W,3] in OpenCV; flatten to [3,32,32] (channel-first)
-        b = img[:, :, 0].flatten().tolist()
-        g = img[:, :, 1].flatten().tolist()
-        r = img[:, :, 2].flatten().tolist()
-        data = [float(v) / 255.0 for v in (r + g + b)]
+
+        # Convert BGR → RGB
+        img = img[:, :, ::-1]
+
+        # Convert to CHW format explicitly
+        r = img[:, :, 0]
+        g = img[:, :, 1]
+        b = img[:, :, 2]
+
+        data = r.reshape(-1).tolist() + \
+            g.reshape(-1).tolist() + \
+            b.reshape(-1).tolist()
+
         return Tensor(data, [3, 32, 32], requires_grad=False)
 
 import time

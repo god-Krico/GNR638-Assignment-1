@@ -1,5 +1,8 @@
 from .tensor import Tensor
 import math 
+from .backend import load_backend
+_backend = load_backend()
+
 
 def add(a: Tensor, b: Tensor) -> Tensor:
     if a.shape != b.shape:
@@ -201,6 +204,97 @@ def softmax_cross_entropy_with_logits(logits: Tensor, target_index: int) -> Tens
             for i in range(len(logits.data)):
                 logits.grad.data[i] += g * probs[i]
             logits.grad.data[target_index] += g * (-1.0)
+
+        out._backward = _backward
+
+    return out
+def conv2d(input: Tensor, weight: Tensor, bias: Tensor) -> Tensor:
+    out_data = _backend.conv2d_forward(
+        input.data,
+        input.shape,
+        weight.data,
+        weight.shape,
+        bias.data
+    )
+
+    C_out = weight.shape[0]
+    H = input.shape[1]
+    W = input.shape[2]
+    K = weight.shape[2]
+
+    H_out = H - K + 1
+    W_out = W - K + 1
+
+    out = Tensor(out_data, [C_out, H_out, W_out],
+                 requires_grad=(input.requires_grad or weight.requires_grad or bias.requires_grad))
+
+    if out.requires_grad:
+        out._prev = [input, weight, bias]
+
+        def _backward():
+            d_input, d_weight, d_bias = _backend.conv2d_backward(
+                input.data,
+                input.shape,
+                weight.data,
+                weight.shape,
+                out.grad.data
+            )
+
+            if input.requires_grad:
+                if input.grad is None:
+                    input.grad = Tensor([0.0] * len(input.data), list(input.shape))
+                input.grad.data = [a + b for a, b in zip(input.grad.data, d_input)]
+
+            if weight.requires_grad:
+                if weight.grad is None:
+                    weight.grad = Tensor([0.0] * len(weight.data), list(weight.shape))
+                weight.grad.data = [a + b for a, b in zip(weight.grad.data, d_weight)]
+
+            if bias.requires_grad:
+                if bias.grad is None:
+                    bias.grad = Tensor([0.0] * len(bias.data), list(bias.shape))
+                bias.grad.data = [a + b for a, b in zip(bias.grad.data, d_bias)]
+
+        out._backward = _backward
+
+    return out
+
+    
+def maxpool2x2(input: Tensor) -> Tensor:
+    C, H, W = input.shape
+    H_out = H // 2
+    W_out = W // 2
+
+    out_data = []
+    max_indices = []
+
+    for c in range(C):
+        for h in range(0, H, 2):
+            for w in range(0, W, 2):
+                region = []
+                indices = []
+                for dh in range(2):
+                    for dw in range(2):
+                        idx = c * H * W + (h + dh) * W + (w + dw)
+                        region.append(input.data[idx])
+                        indices.append(idx)
+
+                max_val = max(region)
+                max_idx = indices[region.index(max_val)]
+                out_data.append(max_val)
+                max_indices.append(max_idx)
+
+    out = Tensor(out_data, [C, H_out, W_out], requires_grad=input.requires_grad)
+
+    if out.requires_grad:
+        out._prev = [input]
+
+        def _backward():
+            if input.grad is None:
+                input.grad = Tensor([0.0] * len(input.data), list(input.shape))
+
+            for i, idx in enumerate(max_indices):
+                input.grad.data[idx] += out.grad.data[i]
 
         out._backward = _backward
 

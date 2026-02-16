@@ -1,8 +1,7 @@
 {
-  "in_dim": 1024,
   "num_classes": 10,
-  "lr": 0.05,
-  "epochs": 1,
+  "lr": 0.005,
+  "epochs": 6,
   "batch_size": 64,
   "grayscale": true,
   "weights_out": "weights.json"

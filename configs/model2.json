@@ -1,0 +1,8 @@
+{
+  "num_classes": 100,
+  "lr": 0.005,
+  "epochs": 3,
+  "batch_size": 64,
+  "grayscale": false,
+  "weights_out": "weights_data2.json"
+}
